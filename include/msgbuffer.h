@@ -25,6 +25,8 @@
 #include <cassert>
 #include <mavlink/v2.0/development/mavlink.h>
 
+#include <mavlink/v2.0/common/mavlink.h>
+
 namespace gazebo {
 /**
  * @brief Message buffer for internal use in libmavconn

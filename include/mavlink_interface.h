@@ -54,6 +54,8 @@
 #include <mavlink/v2.0/development/mavlink.h>
 #include "msgbuffer.h"
 
+#include <mavlink/v2.0/common/mavlink.h>
+
 static const uint32_t kDefaultMavlinkUdpPort = 14560;
 static const uint32_t kDefaultMavlinkTcpPort = 4560;
 static const uint32_t kDefaultQGCUdpPort = 14550;

@@ -273,5 +273,10 @@ private:
   bool hil_mode_{false};
   bool hil_state_level_{false};
 
+
+  // INDI telemetry
+  std::vector<physics::JointPtr> rotor_joints_;
+  void sendMotorspeeds();
+
 };
 }

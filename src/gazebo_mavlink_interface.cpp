@@ -608,6 +608,27 @@ void GazeboMavlinkInterface::OnUpdate(const common::UpdateInfo&  /*_info*/) {
 
   handle_control(dt);
 
+  // ----------- INDI ESC Telemetry --------------- //
+  rotor_joints_.clear();
+  int num_rotors = 4;
+
+  for (int i=0; i < num_rotors; i++){
+
+    std::string joint_name = "prop_" + std::to_string(i) + "_joint";
+    physics::JointPtr joint = model_->GetJoint(joint_name);
+
+    // store if found, send warning otherwise
+    if (joint){
+      rotor_joints_.push_back(joint);
+    } else{
+      gzwarn << "[INDI] Failed to find joint for motor " << i << " ('" << joint_name << "')\n";
+    }
+
+  }
+
+  sendMotorspeeds();
+  // ----- End of INDI ESC Telemetry ----------------- //
+
   if (received_first_actuator_) {
     mav_msgs::msgs::CommandMotorSpeed turning_velocities_msg;
 
@@ -1208,4 +1229,43 @@ void GazeboMavlinkInterface::onSigInt() {
   mavlink_interface_->onSigInt();
 }
 
+// --------- INDI ESC Telemetry function ------- //
+void GazeboMavlinkInterface::sendMotorspeeds(){
+  mavlink_esc_status_t esc_status = {};
+
+// get time, depends on Gazebo version
+#if GAZEBO_MAJOR_VERSION >= 9
+  esc_status.time_usec = std::llround(world_->SimTime().Double()*1e6);
+#else
+  esc_status.time_usec = std::llround(world_->GetSimTime().Double()*1e6);
+#endif
+
+  // this calculates number of slots the status can hold
+  int max_escs = sizeof(esc_status.rpm) / sizeof(esc_status.rpm[0]);
+
+  for (int i = 0; i < rotor_joints_.size() && i < max_escs; i++){
+    if (rotor_joints_[i]){
+      double rad_s = rotor_joints_[i]->GetVelocity(0);
+      esc_status.rpm[i] = std::abs((int32_t)(rad_s * 9.54929658551));    // transform rad/s -> rpm
+
+    } else{
+      esc_status.rpm[i] = 0;
+    }
+  }
+
+  // DEBUG: Print the raw RPM from Gazebo once per second
+	static int rpm_print_counter = 0;
+  if (rpm_print_counter++ % 25 == 0) {
+    gzerr << "[INDI Bridge] Sending RPM: "
+          << esc_status.rpm[0] << ", "
+          << esc_status.rpm[1] << ", "
+          << esc_status.rpm[2] << ", "
+          << esc_status.rpm[3] << "\n";
+    }
+
+  mavlink_message_t msg;
+  mavlink_msg_esc_status_encode_chan(1, 200, MAVLINK_COMM_0, &msg, &esc_status);
+  mavlink_interface_->send_mavlink_message(&msg);
 }
+
+}   // end of namespace
